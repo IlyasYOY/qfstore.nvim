@@ -14,6 +14,10 @@ local COMMANDS = {
 function M.check()
     vim.health.start "qfstore.nvim"
 
+    if vim.fn.has "nvim-0.13" == 0 then
+        vim.health.error "Neovim 0.13 or newer is required"
+    end
+
     local loaded, qfstore = pcall(require, "qfstore")
     if loaded and type(qfstore) == "table" then
         vim.health.ok "qfstore is available"

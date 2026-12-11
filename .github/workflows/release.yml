@@ -104,7 +104,7 @@ jobs:
           echo "tag=$next_tag" >> "$GITHUB_OUTPUT"
 
       - name: Check
-        run: make check NVIM_VERSION=v0.11.7
+        run: make check NVIM_VERSION=v0.13.0
 
       - name: Tag and push
         shell: bash

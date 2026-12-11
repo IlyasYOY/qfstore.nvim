@@ -2,3 +2,4 @@
 .test-home/
 .test-work/
 nvim.log
+.deps/

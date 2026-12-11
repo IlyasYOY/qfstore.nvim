@@ -3,14 +3,17 @@
 STYLUA ?= stylua
 LUACHECK ?= luacheck
 NVIM ?= nvim
-NVIM_VERSION ?=
+NVIM_VERSION ?= v0.13.0
+NVIM_TEST_VERSION := v0.13.0
+TEST_FILE ?= test
+TEST_FILTER ?=
 DEPDIR ?= .test-deps
 CURL ?= curl -fL --retry 5 --retry-delay 5 --retry-connrefused --create-dirs
 TEST_HOME ?= $(CURDIR)/.test-home
 TEST_WORK ?= $(CURDIR)/.test-work
 TEST_HELP_DIR := $(TEST_WORK)/help/doc
-TEST_ENV := QFSTORE_TEST_HOME=$(TEST_HOME) QFSTORE_TEST_WORK=$(TEST_WORK) XDG_CONFIG_HOME=$(TEST_HOME)/config XDG_DATA_HOME=$(TEST_HOME)/data XDG_CACHE_HOME=$(TEST_HOME)/cache XDG_STATE_HOME=$(TEST_HOME)/state NVIM_LOG_FILE=$(TEST_HOME)/nvim.log
-LUA_DIRS := lua plugin tests
+TEST_ENV := QFSTORE_TEST_HOME="$(TEST_HOME)" QFSTORE_TEST_WORK="$(TEST_WORK)" XDG_CONFIG_HOME="$(TEST_HOME)/config" XDG_DATA_HOME="$(TEST_HOME)/share" XDG_CACHE_HOME="$(TEST_HOME)/cache" XDG_STATE_HOME="$(TEST_HOME)/state" NVIM_LOG_FILE="$(TEST_HOME)/nvim.log"
+LUA_DIRS := lua plugin test
 DOC_FILE := doc/qfstore.txt
 
 ifeq ($(shell uname -s),Darwin)
@@ -35,6 +38,8 @@ else
   TEST_NVIM_DEPS :=
 endif
 
+NVIM_PRG ?= $(TEST_NVIM)
+
 .PHONY: all help nvim test test-verbose format format-check lint_luacheck lint_stylua lint help-tags help-check check clean
 
 all: help
@@ -54,7 +59,7 @@ help:
 		'  make clean        Remove downloaded dependencies and test state.' \
 		'' \
 		'Variables:' \
-		'  NVIM_VERSION=v0.11.7  Test with a downloaded Neovim release.'
+		'  NVIM_VERSION=v0.13.0  Test with a downloaded Neovim release.'
 
 nvim: $(TEST_NVIM_DEPS)
 
@@ -69,12 +74,14 @@ $(NVIM_STAMP):
 endif
 
 test: $(TEST_NVIM_DEPS)
-	@mkdir -p $(TEST_HOME) $(TEST_WORK)
-	@$(TEST_ENV) $(TEST_NVIM) --headless --noplugin -i NONE -n -u tests/minimal_init.lua -c "lua require('tests.runner').run()" -c qa
+	@mkdir -p "$(TEST_HOME)" "$(TEST_WORK)/tmp"
+	@version="$$( "$(NVIM_PRG)" --version | head -n 1 )"; printf '%s\n' "$$version"; test "$$version" = "NVIM $(NVIM_TEST_VERSION)" || { echo 'Expected Neovim $(NVIM_TEST_VERSION); match the runner pin before testing'; exit 1; }
+	+$(TEST_ENV) TMPDIR="$(TEST_WORK)/tmp" $(MAKE) -f mk/neovim-plugin-test.mk test \
+		TEST_XDG_DIR="$(TEST_HOME)" TEST_LOG_FILE="$(TEST_HOME)/nvim.log" \
+		NVIM_PRG="$$(command -v "$(NVIM_PRG)")" NVIM_TEST_VERSION="$(NVIM_TEST_VERSION)" \
+		TEST_FILE="$(TEST_FILE)" TEST_FILTER="$(TEST_FILTER)"
 
-test-verbose: $(TEST_NVIM_DEPS)
-	@mkdir -p $(TEST_HOME) $(TEST_WORK)
-	@$(TEST_ENV) $(TEST_NVIM) --headless --noplugin -i NONE -n -u tests/minimal_init.lua -c "lua require('tests.runner').run({ verbose = true })" -c qa
+test-verbose: test
 
 format:
 	$(STYLUA) $(LUA_DIRS)
@@ -90,17 +97,17 @@ lint_stylua: format-check
 lint: lint_luacheck lint_stylua
 
 help-tags: $(TEST_NVIM_DEPS)
-	@mkdir -p $(TEST_HOME) $(TEST_WORK)
-	@$(TEST_ENV) $(TEST_NVIM) --headless --clean -u NONE -i NONE -n -c "helptags doc" -c qa
+	@mkdir -p "$(TEST_HOME)" "$(TEST_WORK)"
+	@$(TEST_ENV) "$(NVIM_PRG)" --headless --clean -u NONE -i NONE -n -c "helptags doc" -c qa
 
 help-check: $(TEST_NVIM_DEPS)
-	@rm -rf $(TEST_HELP_DIR)
-	@mkdir -p $(TEST_HOME) $(TEST_HELP_DIR)
-	@cp $(DOC_FILE) $(TEST_HELP_DIR)/
-	@$(TEST_ENV) $(TEST_NVIM) --headless --clean -u NONE -i NONE -n -c "helptags $(TEST_HELP_DIR)" -c qa
-	@cmp -s doc/tags $(TEST_HELP_DIR)/tags || { echo 'doc/tags is stale; run make help-tags'; exit 1; }
+	@rm -rf "$(TEST_HELP_DIR)"
+	@mkdir -p "$(TEST_HOME)" "$(TEST_HELP_DIR)"
+	@cp "$(DOC_FILE)" "$(TEST_HELP_DIR)/"
+	@$(TEST_ENV) QFSTORE_TEST_HELP_DIR="$(TEST_HELP_DIR)" "$(NVIM_PRG)" --headless --clean -u NONE -i NONE -n -c 'lua vim.cmd.helptags(vim.env.QFSTORE_TEST_HELP_DIR)' -c qa
+	@cmp -s doc/tags "$(TEST_HELP_DIR)/tags" || { echo 'doc/tags is stale; run make help-tags'; exit 1; }
 
 check: lint test help-check
 
 clean:
-	rm -rf $(DEPDIR) $(TEST_HOME) $(TEST_WORK)
+	rm -rf $(DEPDIR) "$(TEST_HOME)" "$(TEST_WORK)" .deps

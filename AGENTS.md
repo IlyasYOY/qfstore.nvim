@@ -2,7 +2,7 @@
 
 ## Scope and compatibility
 
-- Support Neovim 0.11 and newer.
+- Support Neovim 0.13 and newer.
 - Preserve every `Qf*` and `Ll*` command and the Lua API documented in
   `README.md` and `doc/qfstore.txt`.
 - Preserve the project-local `.vim/lists/*.json` format without migration.
@@ -12,9 +12,9 @@
 
 ## Repository structure
 
-- Runtime modules and focused specs live together under `lua/qfstore/`.
+- Runtime modules live under `lua/qfstore/`.
 - Automatic user-command registration remains in `plugin/qfstore.lua`.
-- Startup-command and filesystem integration coverage remains under `tests/`.
+- Specs and fixtures live under `test/` and use the upstream Neovim runner.
 - Vim help lives in `doc/qfstore.txt`; keep `doc/tags` synchronized.
 - Isolate XDG state, logs, fixtures, and working directories under ignored
   `.test-home/` and `.test-work/`.
@@ -22,9 +22,7 @@
 ## Development commands
 
 - `make check` is the canonical non-mutating lint, test, and help check.
-- `make test NVIM_VERSION=v0.11.7` verifies minimum compatibility.
-- `make test NVIM_VERSION=v0.12.5` verifies current stable compatibility.
-- `make test NVIM_VERSION=nightly` is the non-blocking CI probe.
+- `make test NVIM_VERSION=v0.13.0` verifies the pinned Neovim version.
 - `make format` formats Lua sources.
 
 Do not commit, push, tag, or publish unless the user explicitly asks.

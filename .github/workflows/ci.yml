@@ -46,41 +46,26 @@ jobs:
     name: Test ${{ matrix.os }} / Neovim ${{ matrix.nvim_version }}
     needs: lint
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental }}
 
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            nvim_version: v0.11.7
-            experimental: false
-          - os: macos-latest
-            nvim_version: v0.11.7
-            experimental: false
-          - os: ubuntu-latest
-            nvim_version: v0.12.5
-            experimental: false
-          - os: macos-latest
-            nvim_version: v0.12.5
-            experimental: false
-          - os: ubuntu-latest
-            nvim_version: nightly
-            experimental: true
-          - os: macos-latest
-            nvim_version: nightly
-            experimental: true
-
+        os:
+          - ubuntu-latest
+          - macos-latest
+        nvim_version:
+          - v0.13.0
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
       - name: Restore Neovim cache
-        if: ${{ !matrix.experimental }}
         uses: actions/cache@v5
         with:
-          path: .test-deps
-          key: ${{ runner.os }}-${{ runner.arch }}-nvim-${{ matrix.nvim_version }}-${{ hashFiles('Makefile') }}
+          path: |
+            .test-deps
+            .deps/neovim
+          key: ${{ runner.os }}-${{ runner.arch }}-nvim-${{ matrix.nvim_version }}-${{ hashFiles('Makefile', 'mk/neovim-plugin-test.mk') }}
 
       - name: Test
         run: make test help-check NVIM_VERSION=${{ matrix.nvim_version }}

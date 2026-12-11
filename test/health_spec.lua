@@ -1,3 +1,6 @@
+local t = require "test.testutil"
+dofile "test/setup.lua"
+
 local config = require "qfstore.config"
 local health = require "qfstore.health"
 
@@ -25,34 +28,34 @@ local function has_report(reports, level, text)
     return false
 end
 
-describe("qfstore.health", function()
+t.describe("qfstore.health", function()
     local original_health
 
-    before_each(function()
+    t.before_each(function()
         original_health = vim.health
         config.setup {
             store_dir = vim.fs.joinpath(
-                vim.fn.getcwd(),
-                ".test-work",
+                vim.env.QFSTORE_TEST_WORK,
                 "health-store"
             ),
         }
     end)
 
-    after_each(function()
+    t.after_each(function()
         vim.health = original_health
         config.setup()
     end)
 
-    it("reports commands, storage, and optional Oil support", function()
+    t.it("reports commands, storage, and optional Oil support", function()
         local captured, reports = capture_health()
         vim.health = captured
         health.check()
 
-        assert.is_true(has_report(reports, "start", "qfstore.nvim"))
-        assert.is_true(has_report(reports, "ok", ":QfStore is registered"))
-        assert.is_true(has_report(reports, "info", "created on first write"))
-        assert.is_true(
+        t.eq(true, has_report(reports, "start", "qfstore.nvim"))
+        t.eq(true, has_report(reports, "ok", ":QfStore is registered"))
+        t.eq(true, has_report(reports, "info", "created on first write"))
+        t.eq(
+            true,
             has_report(reports, "info", "browse commands will use :edit")
                 or has_report(reports, "ok", "oil.nvim is available")
         )
