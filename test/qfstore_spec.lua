@@ -1,54 +1,12 @@
+local t = require "test.testutil"
+dofile "test/setup.lua"
+
 local qfstore = require "qfstore"
 
-local tests = {}
 local case_number = 0
 
-local function it(name, run)
-    tests[#tests + 1] = { name = name, run = run }
-end
-
-local function fail(message)
-    error(message, 2)
-end
-
-local function equal(expected, actual, message)
-    if expected ~= actual then
-        fail(
-            message
-                or ("expected %s, got %s"):format(
-                    vim.inspect(expected),
-                    vim.inspect(actual)
-                )
-        )
-    end
-end
-
-local function same(expected, actual, message)
-    if not vim.deep_equal(expected, actual) then
-        fail(
-            message
-                or ("expected %s, got %s"):format(
-                    vim.inspect(expected),
-                    vim.inspect(actual)
-                )
-        )
-    end
-end
-
-local function truthy(value, message)
-    if not value then
-        fail(message or ("expected truthy value, got " .. vim.inspect(value)))
-    end
-end
-
 local function contains(haystack, needle)
-    truthy(
-        tostring(haystack):find(needle, 1, true),
-        ("expected %s to contain %s"):format(
-            vim.inspect(haystack),
-            vim.inspect(needle)
-        )
-    )
+    t.matches(needle, tostring(haystack), true)
 end
 
 local function repo_root(path)
@@ -121,7 +79,7 @@ local function with_project(run)
     end
 end
 
-it("registers every public command", function()
+t.it("registers every public command", function()
     for _, command in ipairs {
         "QfStore",
         "QfLoad",
@@ -132,11 +90,11 @@ it("registers every public command", function()
         "LlRemove",
         "LlBrowseStore",
     } do
-        equal(2, vim.fn.exists(":" .. command), command .. " is missing")
+        t.eq(2, vim.fn.exists(":" .. command), command .. " is missing")
     end
 end)
 
-it("completes stored names for parameterized commands", function()
+t.it("completes stored names for parameterized commands", function()
     with_project(function()
         local commands = { "QfStore", "QfLoad", "LlStore", "LlLoad" }
         local function complete(command, prefix)
@@ -144,14 +102,14 @@ it("completes stored names for parameterized commands", function()
         end
 
         for _, command in ipairs(commands) do
-            same({}, complete(command, ""))
+            t.eq({}, complete(command, ""))
         end
 
         for _, name in ipairs { "alpha", "alpha beta", "Beta", "literal[one]" } do
             set_qflist(name, {
                 { filename = name .. ".lua", lnum = 1, text = name },
             })
-            truthy(qfstore.store { name = name })
+            assert(qfstore.store { name = name })
         end
 
         local all_names = vim.tbl_map(function(entry)
@@ -162,22 +120,22 @@ it("completes stored names for parameterized commands", function()
         end, all_names)
 
         for _, command in ipairs(commands) do
-            same(all_names, complete(command, ""))
-            same(alpha_names, complete(command, "alpha"))
-            same({ "literal[one]" }, complete(command, "literal["))
-            same({}, complete(command, "missing"))
+            t.eq(all_names, complete(command, ""))
+            t.eq(alpha_names, complete(command, "alpha"))
+            t.eq({ "literal[one]" }, complete(command, "literal["))
+            t.eq({}, complete(command, "missing"))
         end
     end)
 end)
 
-it("configures relative, absolute, and callback store directories", function()
+t.it("configures relative, absolute, and callback store directories", function()
     with_project(function(project)
         local function store_in(dir, name)
             set_qflist(name, {
                 { filename = name .. ".lua", lnum = 1, text = name },
             })
-            truthy(qfstore.store { name = name })
-            truthy(
+            assert(qfstore.store { name = name })
+            assert(
                 vim.fn.filereadable(vim.fs.joinpath(dir, name .. ".json")) == 1
             )
         end
@@ -185,12 +143,12 @@ it("configures relative, absolute, and callback store directories", function()
         local relative_dir = vim.fs.joinpath(project, ".qfstore")
         qfstore.setup { store_dir = ".qfstore" }
         store_in(relative_dir, "relative")
-        equal(relative_dir, qfstore.list()[1].path:match "^(.*)/relative.json$")
-        truthy(qfstore.exists "relative")
+        t.eq(relative_dir, qfstore.list()[1].path:match "^(.*)/relative.json$")
+        assert(qfstore.exists "relative")
 
         vim.fn.setqflist({}, "r", { items = {} })
-        truthy(qfstore.load { name = "relative" })
-        equal("relative", vim.fn.getqflist()[1].text)
+        assert(qfstore.load { name = "relative" })
+        t.eq("relative", vim.fn.getqflist()[1].text)
         vim.cmd "silent! cclose"
 
         local oil_path
@@ -200,9 +158,9 @@ it("configures relative, absolute, and callback store directories", function()
             end,
         }
         qfstore.open_store()
-        equal(relative_dir, oil_path)
-        truthy(qfstore.remove "relative")
-        equal(false, qfstore.exists "relative")
+        t.eq(relative_dir, oil_path)
+        assert(qfstore.remove "relative")
+        t.eq(false, qfstore.exists "relative")
 
         local absolute_dir = vim.fs.joinpath(project, "absolute-store")
         qfstore.setup { store_dir = absolute_dir }
@@ -217,11 +175,11 @@ it("configures relative, absolute, and callback store directories", function()
             end,
         }
         store_in(callback_dir, "callback")
-        equal(project, callback_cwd)
+        t.eq(project, callback_cwd)
     end)
 end)
 
-it("uses configured default names in the Lua API and commands", function()
+t.it("uses configured default names in the Lua API and commands", function()
     with_project(function()
         set_qflist("lua", {
             { filename = "lua.lua", lnum = 1, text = "lua" },
@@ -231,8 +189,8 @@ it("uses configured default names in the Lua API and commands", function()
                 return "lua-default"
             end,
         }
-        truthy(qfstore.store())
-        truthy(qfstore.exists "lua-default")
+        assert(qfstore.store())
+        assert(qfstore.exists "lua-default")
 
         set_qflist("command", {
             { filename = "command.lua", lnum = 1, text = "command" },
@@ -243,22 +201,22 @@ it("uses configured default names in the Lua API and commands", function()
             end,
         }
         vim.cmd "QfStore"
-        truthy(qfstore.exists "command-default")
+        assert(qfstore.exists "command-default")
     end)
 end)
 
-it("formats stored JSON with the configured indentation", function()
+t.it("formats stored JSON with the configured indentation", function()
     with_project(function()
         local special = 'formatted "value", [x] \\ path'
         set_qflist(special, {
             { filename = "formatted.lua", lnum = 1, text = special },
         })
 
-        truthy(qfstore.store { name = "compact" })
-        equal(false, read_stored_text("compact"):find("\n", 1, true) ~= nil)
+        assert(qfstore.store { name = "compact" })
+        t.eq(false, read_stored_text("compact"):find("\n", 1, true) ~= nil)
 
         qfstore.setup { json = { indent = true } }
-        truthy(qfstore.store { name = "default-indent" })
+        assert(qfstore.store { name = "default-indent" })
         contains(read_stored_text "default-indent", '\n  "title":')
 
         qfstore.setup {
@@ -268,44 +226,44 @@ it("formats stored JSON with the configured indentation", function()
             },
         }
 
-        truthy(qfstore.store { name = "formatted" })
+        assert(qfstore.store { name = "formatted" })
         local text = read_stored_text "formatted"
         contains(text, '\n    "title":')
         contains(text, '\n        {\n            "')
         local decoded = vim.json.decode(text)
-        equal(special, decoded.title)
-        equal(special, decoded.items[1].text)
+        t.eq(special, decoded.title)
+        t.eq(special, decoded.items[1].text)
     end)
 end)
 
-it("passes slash escaping through to Neovim's JSON serializer", function()
+t.it("passes slash escaping through to Neovim's JSON serializer", function()
     with_project(function()
         set_qflist("https://example.com", {
             { filename = "slash.lua", lnum = 1, text = "https://example.com" },
         })
         qfstore.setup { json = { escape_slash = true } }
 
-        truthy(qfstore.store { name = "escaped" })
+        assert(qfstore.store { name = "escaped" })
         contains(read_stored_text "escaped", "https:\\/\\/example.com")
     end)
 end)
 
-it("can leave the quickfix window closed after loading", function()
+t.it("can leave the quickfix window closed after loading", function()
     with_project(function()
         set_qflist("closed", {
             { filename = "closed.lua", lnum = 1, text = "closed" },
         })
-        truthy(qfstore.store { name = "closed" })
+        assert(qfstore.store { name = "closed" })
         vim.fn.setqflist({}, "r", { items = {} })
 
         qfstore.setup { open_quickfix = false }
-        truthy(qfstore.load { name = "closed" })
-        equal(0, vim.fn.getqflist({ winid = 1 }).winid)
-        equal("closed", vim.fn.getqflist()[1].text)
+        assert(qfstore.load { name = "closed" })
+        t.eq(0, vim.fn.getqflist({ winid = 1 }).winid)
+        t.eq("closed", vim.fn.getqflist()[1].text)
     end)
 end)
 
-it("resets omitted setup options to their defaults", function()
+t.it("resets omitted setup options to their defaults", function()
     with_project(function(project)
         qfstore.setup {
             store_dir = ".custom-store",
@@ -316,25 +274,25 @@ it("resets omitted setup options to their defaults", function()
         set_qflist("reset", {
             { filename = "reset.lua", lnum = 1, text = "reset" },
         })
-        truthy(qfstore.store { name = "reset" })
-        equal(false, read_stored_text("reset"):find("\n", 1, true) ~= nil)
-        truthy(
+        assert(qfstore.store { name = "reset" })
+        t.eq(false, read_stored_text("reset"):find("\n", 1, true) ~= nil)
+        assert(
             vim.fn.filereadable(
                 vim.fs.joinpath(project, ".vim", "lists", "reset.json")
             ) == 1
         )
 
         vim.fn.setqflist({}, "r", { items = {} })
-        truthy(qfstore.load { name = "reset" })
-        truthy(vim.fn.getqflist({ winid = 1 }).winid ~= 0)
+        assert(qfstore.load { name = "reset" })
+        assert(vim.fn.getqflist({ winid = 1 }).winid ~= 0)
     end)
 end)
 
-it("rejects invalid setup options and callback results", function()
+t.it("rejects invalid setup options and callback results", function()
     with_project(function()
         local function rejects(opts, message)
             local ok, err = pcall(qfstore.setup, opts)
-            equal(false, ok)
+            t.eq(false, ok)
             contains(err, message)
         end
 
@@ -374,7 +332,7 @@ it("rejects invalid setup options and callback results", function()
             end,
         }
         local ok, err = pcall(qfstore.list)
-        equal(false, ok)
+        t.eq(false, ok)
         contains(err, "store_dir must resolve to a non-empty string")
 
         qfstore.setup {
@@ -386,7 +344,7 @@ it("rejects invalid setup options and callback results", function()
             { filename = "invalid.lua", lnum = 1, text = "invalid" },
         })
         ok, err = pcall(qfstore.store)
-        equal(false, ok)
+        t.eq(false, ok)
         contains(err, "default_name must return a non-empty string")
 
         qfstore.setup {
@@ -395,12 +353,12 @@ it("rejects invalid setup options and callback results", function()
             end,
         }
         ok, err = pcall(qfstore.list)
-        equal(false, ok)
+        t.eq(false, ok)
         contains(err, "store_dir callback failed: callback problem")
     end)
 end)
 
-it("stores and restores a quickfix list with stable filenames", function()
+t.it("stores and restores a quickfix list with stable filenames", function()
     with_project(function(project)
         local filename = vim.fs.joinpath(project, "example.lua")
         vim.fn.writefile({ "one", "two" }, filename)
@@ -420,32 +378,32 @@ it("stores and restores a quickfix list with stable filenames", function()
         })
 
         local ok, count = qfstore.store { name = "build" }
-        truthy(ok)
-        equal(1, count)
+        assert(ok)
+        t.eq(1, count)
 
         local payload = read_payload "build"
-        equal("compiler", payload.title)
-        equal(false, payload.loclist)
-        equal(project, payload.cwd)
-        equal(filename, payload.items[1].filename)
-        equal(6, payload.items[1].end_col)
+        t.eq("compiler", payload.title)
+        t.eq(false, payload.loclist)
+        t.eq(project, payload.cwd)
+        t.eq(filename, payload.items[1].filename)
+        t.eq(6, payload.items[1].end_col)
 
         local last_before = vim.fn.getqflist({ nr = "$" }).nr
         vim.fn.setqflist({}, "r", { items = {} })
         local load_ok, load_err = qfstore.load { name = "build" }
-        truthy(load_ok, load_err)
-        equal(last_before + 1, vim.fn.getqflist({ nr = "$" }).nr)
-        equal("compiler", vim.fn.getqflist({ title = 1 }).title)
+        assert(load_ok, load_err)
+        t.eq(last_before + 1, vim.fn.getqflist({ nr = "$" }).nr)
+        t.eq("compiler", vim.fn.getqflist({ title = 1 }).title)
         local items = vim.fn.getqflist()
-        equal("boom", items[1].text)
-        equal(2, items[1].lnum)
-        truthy(
+        t.eq("boom", items[1].text)
+        t.eq(2, items[1].lnum)
+        assert(
             vim.fn.getwininfo(vim.fn.getqflist({ winid = 1 }).winid)[1].quickfix
         )
     end)
 end)
 
-it("stores and restores a location list", function()
+t.it("stores and restores a location list", function()
     with_project(function(project)
         local winid = vim.api.nvim_get_current_win()
         local filename = vim.fs.joinpath(project, "location.lua")
@@ -468,22 +426,22 @@ it("stores and restores a location list", function()
             loclist = true,
             winid = winid,
         }
-        truthy(ok)
-        equal(1, count)
+        assert(ok)
+        t.eq(1, count)
         vim.fn.setloclist(winid, {}, "r", { items = {} })
 
         local load_ok, load_err = qfstore.load {
             name = "locations",
             winid = winid,
         }
-        truthy(load_ok, load_err)
-        equal("locations", vim.fn.getloclist(winid, { title = 1 }).title)
-        equal("location item", vim.fn.getloclist(winid)[1].text)
-        equal(0, vim.fn.getqflist({ winid = 1 }).winid)
+        assert(load_ok, load_err)
+        t.eq("locations", vim.fn.getloclist(winid, { title = 1 }).title)
+        t.eq("location item", vim.fn.getloclist(winid)[1].text)
+        t.eq(0, vim.fn.getqflist({ winid = 1 }).winid)
     end)
 end)
 
-it("uses the timestamp default name", function()
+t.it("uses the timestamp default name", function()
     with_project(function()
         set_qflist("default", {
             { filename = "default.lua", lnum = 1, text = "default" },
@@ -496,98 +454,98 @@ it("uses the timestamp default name", function()
         end
 
         local ok = qfstore.store()
-        truthy(ok)
-        truthy(qfstore.exists "20260709-123456")
-        equal("2026-07-09 12:34:56", read_payload("20260709-123456").saved_at)
+        assert(ok)
+        assert(qfstore.exists "20260709-123456")
+        t.eq("2026-07-09 12:34:56", read_payload("20260709-123456").saved_at)
     end)
 end)
 
-it("lists entries newest first with metadata", function()
+t.it("lists entries newest first with metadata", function()
     with_project(function()
         set_qflist("older title", {
             { filename = "one.lua", lnum = 1, text = "one" },
         })
-        truthy(qfstore.store { name = "older" })
+        assert(qfstore.store { name = "older" })
         set_qflist("newer title", {
             { filename = "two.lua", lnum = 2, text = "two" },
             { filename = "three.lua", lnum = 3, text = "three" },
         })
-        truthy(qfstore.store { name = "newer" })
-        truthy(vim.uv.fs_utime(store_path "older", 100, 100))
-        truthy(vim.uv.fs_utime(store_path "newer", 200, 200))
+        assert(qfstore.store { name = "newer" })
+        assert(vim.uv.fs_utime(store_path "older", 100, 100))
+        assert(vim.uv.fs_utime(store_path "newer", 200, 200))
 
         local entries = qfstore.list()
-        equal(2, #entries)
-        equal("newer", entries[1].name)
-        equal("newer title", entries[1].title)
-        equal(2, entries[1].item_count)
-        equal(false, entries[1].loclist)
-        equal("older", entries[2].name)
+        t.eq(2, #entries)
+        t.eq("newer", entries[1].name)
+        t.eq("newer title", entries[1].title)
+        t.eq(2, entries[1].item_count)
+        t.eq(false, entries[1].loclist)
+        t.eq("older", entries[2].name)
     end)
 end)
 
-it("loads the existing dotfiles JSON format without migration", function()
+t.it("loads the existing dotfiles JSON format without migration", function()
     with_project(function()
         local dir = vim.fs.dirname(store_path "existing")
         vim.fn.mkdir(dir, "p")
         vim.fn.writefile(
-            vim.fn.readfile(repo_root "tests/fixtures/existing-format.json"),
+            vim.fn.readfile(repo_root "test/fixtures/existing-format.json"),
             store_path "existing"
         )
 
         local ok, err = qfstore.load { name = "existing" }
-        truthy(ok, err)
-        equal("legacy compiler", vim.fn.getqflist({ title = 1 }).title)
+        assert(ok, err)
+        t.eq("legacy compiler", vim.fn.getqflist({ title = 1 }).title)
         local items = vim.fn.getqflist()
-        equal("legacy error", items[1].text)
-        equal(12, items[1].lnum)
+        t.eq("legacy error", items[1].text)
+        t.eq(12, items[1].lnum)
     end)
 end)
 
-it("reports empty, missing, and malformed entries", function()
+t.it("reports empty, missing, and malformed entries", function()
     with_project(function()
         local ok, err = qfstore.store { name = "empty" }
-        equal(false, ok)
-        equal("list is empty", err)
+        t.eq(false, ok)
+        t.eq("list is empty", err)
 
         ok, err = qfstore.load { name = "" }
-        equal(false, ok)
-        equal("name is required", err)
+        t.eq(false, ok)
+        t.eq("name is required", err)
 
         ok, err = qfstore.load { name = "missing" }
-        equal(false, ok)
-        equal("no stored entry named 'missing'", err)
+        t.eq(false, ok)
+        t.eq("no stored entry named 'missing'", err)
 
         local dir = vim.fs.dirname(store_path "bad")
         vim.fn.mkdir(dir, "p")
         vim.fn.writefile({ "{bad json" }, store_path "bad")
         ok, err = qfstore.load { name = "bad" }
-        equal(false, ok)
+        t.eq(false, ok)
         contains(err, "failed to parse")
 
         local entries = qfstore.list()
-        equal(1, #entries)
-        equal("bad", entries[1].name)
-        equal(0, entries[1].item_count)
+        t.eq(1, #entries)
+        t.eq("bad", entries[1].name)
+        t.eq(0, entries[1].item_count)
     end)
 end)
 
-it("removes stored entries and rejects missing entries", function()
+t.it("removes stored entries and rejects missing entries", function()
     with_project(function()
         set_qflist("remove", {
             { filename = "remove.lua", lnum = 1, text = "remove" },
         })
-        truthy(qfstore.store { name = "remove" })
-        truthy(qfstore.exists "remove")
-        truthy(qfstore.remove "remove")
-        equal(false, qfstore.exists "remove")
+        assert(qfstore.store { name = "remove" })
+        assert(qfstore.exists "remove")
+        assert(qfstore.remove "remove")
+        t.eq(false, qfstore.exists "remove")
         local ok, err = qfstore.remove "remove"
-        equal(false, ok)
-        equal("no stored entry named 'remove'", err)
+        t.eq(false, ok)
+        t.eq("no stored entry named 'remove'", err)
     end)
 end)
 
-it("notifies and returns nil when the picker is empty", function()
+t.it("notifies and returns nil when the picker is empty", function()
     with_project(function()
         local notification
         local level
@@ -601,13 +559,13 @@ it("notifies and returns nil when the picker is empty", function()
             choice = entry
         end)
 
-        equal(nil, choice)
-        equal("qfstore: no stored entries", notification)
-        equal(vim.log.levels.WARN, level)
+        t.eq(nil, choice)
+        t.eq("qfstore: no stored entries", notification)
+        t.eq(vim.log.levels.WARN, level)
     end)
 end)
 
-it("uses oil when available and falls back to edit", function()
+t.it("uses oil when available and falls back to edit", function()
     with_project(function()
         local oil_path
         package.loaded.oil = {
@@ -616,7 +574,7 @@ it("uses oil when available and falls back to edit", function()
             end,
         }
         qfstore.open_store()
-        equal(vim.fs.joinpath(vim.fn.getcwd(), ".vim", "lists"), oil_path)
+        t.eq(vim.fs.joinpath(vim.fn.getcwd(), ".vim", "lists"), oil_path)
 
         package.loaded.oil = nil
         package.preload.oil = function()
@@ -634,7 +592,7 @@ it("uses oil when available and falls back to edit", function()
     end)
 end)
 
-it("preserves command overwrite and cancellation behavior", function()
+t.it("preserves command overwrite and cancellation behavior", function()
     with_project(function()
         local notifications = {}
         vim.notify = function(message)
@@ -652,23 +610,23 @@ it("preserves command overwrite and cancellation behavior", function()
             on_choice(items[2])
         end
         vim.cmd "QfStore collision"
-        equal("old", read_payload("collision").title)
-        equal("qfstore: store cancelled", notifications[#notifications])
+        t.eq("old", read_payload("collision").title)
+        t.eq("qfstore: store cancelled", notifications[#notifications])
 
         vim.ui.select = function(items, _, on_choice)
             on_choice(items[1])
         end
         vim.cmd "QfStore collision"
-        equal("new", read_payload("collision").title)
+        t.eq("new", read_payload("collision").title)
     end)
 end)
 
-it("loads and removes entries through command pickers", function()
+t.it("loads and removes entries through command pickers", function()
     with_project(function()
         set_qflist("picked", {
             { filename = "picked.lua", lnum = 7, text = "picked item" },
         })
-        truthy(qfstore.store { name = "picked" })
+        assert(qfstore.store { name = "picked" })
         vim.fn.setqflist({}, "r", { items = {} })
 
         local prompts = {}
@@ -677,14 +635,12 @@ it("loads and removes entries through command pickers", function()
             on_choice(items[1])
         end
         vim.cmd "QfLoad"
-        equal("picked item", vim.fn.getqflist()[1].text)
-        equal("Load quickfix entry:", prompts[1])
+        t.eq("picked item", vim.fn.getqflist()[1].text)
+        t.eq("Load quickfix entry:", prompts[1])
         vim.cmd "silent! cclose"
 
         vim.cmd "QfRemove"
-        equal("Remove quickfix entry:", prompts[2])
-        equal(false, qfstore.exists "picked")
+        t.eq("Remove quickfix entry:", prompts[2])
+        t.eq(false, qfstore.exists "picked")
     end)
 end)
-
-return tests

@@ -6,14 +6,14 @@ transient buffer numbers.
 
 ## Requirements
 
-- Neovim 0.11 or newer
+- Neovim 0.13 or newer
 - No required plugin dependencies
 - [oil.nvim](https://github.com/stevearc/oil.nvim) is optional and is used by
   the browse commands when available
 
 ## Installation
 
-With Neovim 0.12 or newer, use the built-in `vim.pack`:
+With Neovim's built-in `vim.pack`:
 
 ```lua
 vim.pack.add {
@@ -25,9 +25,6 @@ require("qfstore").setup {
     open_quickfix = true,
 }
 ```
-
-Neovim 0.11 users should install the plugin with lazy.nvim or another package
-manager.
 
 With [lazy.nvim](https://github.com/folke/lazy.nvim):
 
@@ -148,9 +145,7 @@ See `:help qfstore` for the complete Vim help reference.
 ```sh
 make help
 make check
-make test NVIM_VERSION=v0.11.7
-make test NVIM_VERSION=v0.12.5
-make test NVIM_VERSION=nightly
+make test NVIM_VERSION=v0.13.0
 ```
 
 `make help` lists the available development targets and options.
@@ -158,7 +153,10 @@ Running `make` without a target shows the same help output.
 `make check` checks formatting, runs Luacheck, executes the isolated headless
 Neovim test suite, and validates the tracked Vim help tags. Set `NVIM_VERSION`
 to test a downloaded release, for example
-`make test NVIM_VERSION=v0.11.7`.
+`make test NVIM_VERSION=v0.13.0`.
+
+The test suite uses Neovim’s upstream plugin test harness from the same pinned
+release; the harness is downloaded into the ignored `.deps/` directory.
 
 ## License
 
