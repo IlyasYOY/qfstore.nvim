@@ -37,7 +37,8 @@ end
 
 local function with_project(run)
     case_number = case_number + 1
-    local project = repo_root(".test-work/case-" .. case_number)
+    local project =
+        vim.fs.joinpath(vim.env.QFSTORE_TEST_WORK, "case-" .. case_number)
     local original_cwd = vim.fn.getcwd()
     local original_win = vim.api.nvim_get_current_win()
     local original_notify = vim.notify

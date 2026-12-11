@@ -9,7 +9,7 @@ t.describe("qfstore storage", function()
 
     t.before_each(function()
         original_cwd = vim.fn.getcwd()
-        project = vim.fs.joinpath(original_cwd, ".test-work", "storage-spec")
+        project = vim.fs.joinpath(vim.env.QFSTORE_TEST_WORK, "storage-spec")
         vim.fn.delete(project, "rf")
         vim.fn.mkdir(project, "p")
         vim.cmd.cd(project)

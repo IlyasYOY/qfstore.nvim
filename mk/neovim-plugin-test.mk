@@ -1,4 +1,5 @@
 # Upstream: Neovim v0.13.0, contrib/plugin_test.mk (Apache-2.0).
+# Local adaptation: allow callers to set XDG and log paths.
 # Runs plugin tests with the Nvim test harness, see ":help dev-test-plugin".
 #
 # Copy this file to your plugin (as "Makefile", or "include" it from yours), then:
@@ -12,6 +13,8 @@
 NVIM_PRG ?= nvim
 TEST_FILE ?= test
 TEST_FILTER ?=
+TEST_XDG_DIR ?= .deps/xdg
+TEST_LOG_FILE ?= .deps/nvim.log
 # Git ref of the harness modules: should match $(NVIM_PRG).
 # Cached in .deps/ ("rm -rf .deps" to update).
 NVIM_TEST_VERSION ?= master
@@ -40,7 +43,7 @@ $(TEST_DEPS):
 # LUA_PATH: `exec_lua` requires test modules in the Nvim under test.
 .PHONY: test
 test: $(TEST_DEPS)
-	NVIM_LOG_FILE="$(abspath .deps/nvim.log)" LUA_PATH="$(abspath $(TEST_DEPS))/?.lua;;" \
-		"$(NVIM_PRG)" --clean -l "$(TEST_DEPS)/test/runner.lua" -X"$(abspath .deps/xdg)" -v \
+	NVIM_LOG_FILE="$(TEST_LOG_FILE)" LUA_PATH="$(abspath $(TEST_DEPS))/?.lua;;" \
+		"$(NVIM_PRG)" --clean -l "$(TEST_DEPS)/test/runner.lua" -X"$(TEST_XDG_DIR)" -v \
 		--helper="$(TEST_DEPS)/test/functional/preload.lua" \
 		$(if $(TEST_FILTER),--filter="$(TEST_FILTER)") "$(TEST_FILE)"

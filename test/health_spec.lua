@@ -35,8 +35,7 @@ t.describe("qfstore.health", function()
         original_health = vim.health
         config.setup {
             store_dir = vim.fs.joinpath(
-                vim.fn.getcwd(),
-                ".test-work",
+                vim.env.QFSTORE_TEST_WORK,
                 "health-store"
             ),
         }
